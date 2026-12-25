@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast } from "@/components/ui/Toast";
 import { createOrder } from "@/app/actions/orders";
+import { trackLead } from "@/lib/analytics/ga";
 import { formatVND } from "@/lib/utils";
 import Button from "@/components/ui/Button";
 import {
@@ -141,6 +142,7 @@ export default function PreviewClient({ item, isProject = false }: PreviewClient
       });
 
       if (res.success && res.orderId) {
+        trackLead("product_order");
         setShowCheckoutModal(false);
         router.push(`/thanh-toan/${res.orderId}`);
       } else {
@@ -175,6 +177,7 @@ export default function PreviewClient({ item, isProject = false }: PreviewClient
 
       const data = await res.json();
       if (res.ok && data.success) {
+        trackLead("preview_product_request");
         setFreeSuccess(true);
         toast.success("Đăng ký thành công!", "Yêu cầu của bạn đã được tiếp nhận.");
       } else {
@@ -208,6 +211,7 @@ export default function PreviewClient({ item, isProject = false }: PreviewClient
 
       const data = await res.json();
       if (res.ok && data.success) {
+        trackLead("preview_consultation");
         setConsultSuccess(true);
         toast.success("Gửi yêu cầu thành công!", "Cường sẽ liên hệ lại với bạn sớm nhất.");
       } else {
@@ -290,6 +294,7 @@ export default function PreviewClient({ item, isProject = false }: PreviewClient
             <Button
               variant="primary"
               size="sm"
+              data-ga-event="request_quote"
               onClick={() => {
                 setConsultSuccess(false);
                 setConsultFormData({ name: "", email: "", phone: "", message: "" });

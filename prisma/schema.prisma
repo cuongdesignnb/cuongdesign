@@ -372,8 +372,32 @@ model Post {
   robotsFollow   Boolean    @default(true)
   schemaMarkup   Json?
   aiTask         AiTask?    @relation("AiGeneratedPost")
+  dailyViews     PostViewDaily[]
+  viewVisits     PostViewVisit[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
+}
+
+// Valid article views per calendar day (Asia/Ho_Chi_Minh). A post's total is the sum of its rows.
+model PostViewDaily {
+  postId String
+  post   Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  date   DateTime @db.Date
+  views  Int      @default(0)
+
+  @@id([postId, date])
+  @@index([date])
+}
+
+// Short-lived de-duplication keys (hash of a random cookie id, never an IP). Purged regularly.
+model PostViewVisit {
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  visitorHash String
+  countedAt   DateTime
+
+  @@id([postId, visitorHash])
+  @@index([countedAt])
 }
 
 // AI Post Generator Queue

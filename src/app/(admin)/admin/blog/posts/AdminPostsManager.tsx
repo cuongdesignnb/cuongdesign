@@ -8,6 +8,8 @@ import MediaField from "@/components/admin/content/MediaField";
 import SeoFields, { type SeoValue } from "@/components/admin/content/SeoFields";
 import { useToast } from "@/components/ui/Toast";
 import { slugify } from "@/lib/utils";
+import ViewRangeFilter from "@/components/admin/ViewRangeFilter";
+import type { ViewRange } from "@/lib/post-views/range";
 import {
   FileText,
   Edit2,
@@ -23,6 +25,9 @@ import {
   Plus,
   Wand2,
   Loader2,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
 } from "lucide-react";
 
 interface CategoryOption {
@@ -67,6 +72,10 @@ interface MediaItem {
 }
 
 interface AdminPostsManagerProps {
+  range: ViewRange;
+  /** Valid views per post id, within the selected period and overall. */
+  views: Record<string, number>;
+  totalViews: Record<string, number>;
   initialPosts: PostItem[];
   categories: CategoryOption[];
   mediaLibrary: MediaItem[];
@@ -74,7 +83,13 @@ interface AdminPostsManagerProps {
 
 type FilterTab = "ALL" | "PUBLISHED" | "DRAFT" | "SCHEDULED";
 
-export default function AdminPostsManager({ initialPosts, categories }: AdminPostsManagerProps) {
+export default function AdminPostsManager({
+  range,
+  views,
+  totalViews,
+  initialPosts,
+  categories,
+}: AdminPostsManagerProps) {
   const router = useRouter();
   const toast = useToast();
   const [filter, setFilter] = useState<FilterTab>("ALL");
@@ -84,10 +99,19 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
   const [saving, setSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const filteredPosts =
+  const [viewSort, setViewSort] = useState<"desc" | "asc" | null>(null);
+
+  const matchingPosts =
     filter === "ALL"
       ? initialPosts
       : initialPosts.filter((p) => p.status === filter);
+  const viewsOf = (post: PostItem) => views[post.id] ?? 0;
+  const filteredPosts = viewSort
+    ? [...matchingPosts].sort((a, b) =>
+        viewSort === "desc" ? viewsOf(b) - viewsOf(a) : viewsOf(a) - viewsOf(b),
+      )
+    : matchingPosts;
+  const ViewSortIcon = viewSort === "desc" ? ArrowDown : viewSort === "asc" ? ArrowUp : ArrowUpDown;
 
   const stats = {
     total: initialPosts.length,
@@ -360,6 +384,8 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
         </button>
       </div>
 
+      <ViewRangeFilter range={range} />
+
       {/* Table */}
       <div className="rounded-xl border border-white/5 bg-[#0a0822]/50 overflow-hidden">
         <div className="overflow-x-auto">
@@ -370,6 +396,20 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
                 <th className="py-3 px-4">Chuyên mục</th>
                 <th className="py-3 px-4">Trạng thái</th>
                 <th className="py-3 px-4">Ngày xuất bản</th>
+                <th
+                  className="py-3 px-4 text-right"
+                  aria-sort={viewSort === "desc" ? "descending" : viewSort === "asc" ? "ascending" : "none"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewSort((sort) => (sort === "desc" ? "asc" : "desc"))}
+                    className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-white"
+                    title={`Sắp xếp theo lượt xem: ${range.label}`}
+                  >
+                    Lượt xem
+                    <ViewSortIcon className="w-3 h-3" />
+                  </button>
+                </th>
                 <th className="py-3 px-4">SEO Title</th>
                 <th className="py-3 px-4 text-right">Hành động</th>
               </tr>
@@ -379,7 +419,7 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
                 filteredPosts.map((post) => (
                   <tr key={post.id} className="hover:bg-white/5">
                     <td className="py-4 px-4">
-                      <div className="font-semibold text-white truncate max-w-[280px]">
+                      <div className="font-semibold text-white truncate max-w-[220px]">
                         {post.title}
                       </div>
                       <div className="text-[10px] text-gray-500 font-mono mt-0.5">
@@ -405,7 +445,17 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
                         ? new Date(post.publishedAt).toLocaleDateString("vi-VN")
                         : "—"}
                     </td>
-                    <td className="py-4 px-4 text-gray-400 truncate max-w-[180px]">
+                    <td className="py-4 px-4 text-right tabular-nums whitespace-nowrap">
+                      <div className="font-semibold text-white">
+                        {viewsOf(post).toLocaleString("vi-VN")}
+                      </div>
+                      {range.key !== "all" && (
+                        <div className="text-[10px] text-gray-500 mt-0.5">
+                          Tổng {(totalViews[post.id] ?? 0).toLocaleString("vi-VN")}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-4 px-4 text-gray-400 truncate max-w-[120px]">
                       {post.seoTitle || "—"}
                     </td>
                     <td className="py-4 px-4 text-right">
@@ -445,7 +495,7 @@ export default function AdminPostsManager({ initialPosts, categories }: AdminPos
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-500">
+                  <td colSpan={7} className="py-12 text-center text-gray-500">
                     <Search className="w-8 h-8 mx-auto mb-2 opacity-30" />
                     Không tìm thấy bài viết nào.
                   </td>

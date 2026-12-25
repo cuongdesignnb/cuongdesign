@@ -20,6 +20,8 @@ import { getCategoryBySlug, getPostBySlug } from "@/lib/seo/queries";
 import { resolveSeoRedirect } from "@/lib/seo/resolve-redirect";
 import { blogCategoryPath, blogPostPath } from "@/lib/seo/blog-routes";
 import { siteConfig } from "@/data/site";
+import PostViewCounter from "@/components/blog/PostViewCounter";
+import { getPostViewTotalSafe } from "@/lib/post-views/stats";
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -87,6 +89,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   const readingTime = getReadTime(post.content);
   // Fetch related posts from same category (exclude current)
+  const viewsPromise = getPostViewTotalSafe(post.id);
   const relatedPosts = post.categoryId
     ? await prisma.post.findMany({
         where: {
@@ -101,6 +104,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         take: 3,
       })
     : [];
+  const views = await viewsPromise;
 
   // Schema.org BlogPosting structured data
   const blogPostingSchema = buildArticleSchema({
@@ -190,6 +194,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                       })}
                 </span>
               </span>
+              {views !== null && (
+                <PostViewCounter key={post.id} postId={post.id} initialViews={views} />
+              )}
               <span className="flex items-center gap-1">
                 <Clock className="w-4 h-4 text-pink-500" />
                 <span>Thời gian: {readingTime}</span>

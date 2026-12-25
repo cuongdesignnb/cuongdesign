@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createProductReview } from "@/app/actions/reviews";
 import { createOrder } from "@/app/actions/orders";
+import { trackLead } from "@/lib/analytics/ga";
 import { formatVND } from "@/lib/utils";
 import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
@@ -130,6 +131,7 @@ export default function ProductDetailClient({
       });
 
       if (res.success && res.orderId) {
+        trackLead("product_order");
         setShowCheckoutModal(false);
         router.push(`/thanh-toan/${res.orderId}`);
       } else {
@@ -162,6 +164,7 @@ export default function ProductDetailClient({
 
       const data = await res.json();
       if (res.ok && data.success) {
+        trackLead("product_request");
         setFreeSuccess(true);
       } else {
         alert("Lỗi: " + (data.error || "Không thể gửi yêu cầu"));
@@ -404,6 +407,7 @@ export default function ProductDetailClient({
         <div className="space-y-3">
           {product.pricingMode !== "FIXED" ? (
             <Button
+              data-ga-event={product.pricingMode === "FREE" ? undefined : "request_quote"}
               onClick={() => {
                 setFreeSuccess(false);
                 setFreeFormData({ name: "", email: "", phone: "", message: "" });

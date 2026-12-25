@@ -7,6 +7,7 @@ import GlassCard from "../ui/GlassCard";
 import AnimatedSectionHeading from "../motion/AnimatedSectionHeading";
 import Reveal from "../motion/Reveal";
 import Button from "../ui/Button";
+import { trackLead } from "@/lib/analytics/ga";
 import MagneticButton from "../motion/MagneticButton";
 import { motionTokens, fadeUpVariants } from "@/lib/motion";
 import { homeContentDefaults, type HomeContent } from "@/content/defaults/home";
@@ -83,7 +84,9 @@ export default function ContactSection({
         body: JSON.stringify(formData),
       });
 
-      if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        trackLead("home_contact");
         setSubmitStatus("success");
         setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
       } else {

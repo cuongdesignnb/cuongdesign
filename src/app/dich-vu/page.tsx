@@ -112,7 +112,7 @@ export default async function ServicesPage() {
                       </div>
                       <div className="pt-4 border-t border-white/5 flex flex-col sm:flex-row gap-3">
                         <Link href={`/dich-vu/${service.slug}`} className="flex-1"><Button variant="outline" className="w-full text-white font-semibold">{content.labels.detail}</Button></Link>
-                        <Link href="/lien-he" className="flex-1"><Button className="w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold flex items-center justify-center gap-2"><span>{content.labels.quote}</span><ArrowRight className="w-4 h-4" /></Button></Link>
+                        <Link href="/lien-he" data-ga-event="request_quote" className="flex-1"><Button className="w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold flex items-center justify-center gap-2"><span>{content.labels.quote}</span><ArrowRight className="w-4 h-4" /></Button></Link>
                       </div>
                     </div>
                   </div>

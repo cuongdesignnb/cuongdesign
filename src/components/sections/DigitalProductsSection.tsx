@@ -8,6 +8,7 @@ import { ShoppingBag, Eye, X, Send, CheckCircle2, CreditCard } from "lucide-reac
 import type { ProductItem } from "@/data/products";
 import { formatVND } from "@/lib/utils";
 import { createOrder } from "@/app/actions/orders";
+import { trackLead } from "@/lib/analytics/ga";
 import GlassCard from "../ui/GlassCard";
 import AnimatedSectionHeading from "../motion/AnimatedSectionHeading";
 import Stagger from "../motion/Stagger";
@@ -104,6 +105,7 @@ export default function DigitalProductsSection({
       });
 
       if (res.success && res.orderId) {
+        trackLead("product_order");
         setCheckoutProduct(null);
         router.push(`/thanh-toan/${res.orderId}`);
       } else {
@@ -151,6 +153,7 @@ export default function DigitalProductsSection({
 
       const data = await res.json();
       if (res.ok && data.success) {
+        trackLead("product_request");
         setSubmitSuccess(true);
       } else {
         alert("Lỗi: " + (data.error || "Gửi yêu cầu không thành công"));

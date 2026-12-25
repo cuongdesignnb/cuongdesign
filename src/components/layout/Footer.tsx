@@ -1,5 +1,6 @@
 import { GitBranch, Globe, MessageCircle, Send, Terminal } from "lucide-react";
 import GradientText from "../ui/GradientText";
+import ConsentSettingsButton from "../analytics/ConsentSettingsButton";
 import { getPublishedContent } from "@/lib/content/get-content";
 import { getPublishedServices } from "@/lib/content/get-service-content";
 import { prisma } from "@/lib/db";
@@ -87,6 +88,7 @@ export default async function Footer() {
 
         <div className="mt-12 pt-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 gap-4">
           <p>{footer.copyright.replace("{year}", String(new Date().getFullYear()))}</p>
+          <ConsentSettingsButton />
           <p>{footer.credit}</p>
         </div>
       </div>

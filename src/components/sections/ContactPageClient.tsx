@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Mail, Phone, MapPin, Send, CheckCircle2, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import GlassCard from "../ui/GlassCard";
 import Button from "../ui/Button";
+import { trackLead } from "@/lib/analytics/ga";
 
 interface ContactPageClientProps {
   contact: {
@@ -67,7 +68,9 @@ export default function ContactPageClient({
         body: JSON.stringify(formData),
       });
 
-      if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        trackLead("contact_page");
         setSubmitStatus("success");
         setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
       } else {

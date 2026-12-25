@@ -19,6 +19,7 @@ import {
   FolderOpen,
   PanelsTopLeft,
   Images,
+  ChartColumn,
 } from "lucide-react";
 import Link from "next/link";
 import GradientText from "@/components/ui/GradientText";
@@ -57,6 +58,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
     { label: "AI Auto Blog", href: "/admin/blog", icon: Sparkles },
     { label: "Chuyên mục Blog", href: "/admin/categories", icon: FolderOpen },
     { label: "Quản lý Bài viết", href: "/admin/blog/posts", icon: FileText },
+    { label: "Thống kê lượt xem", href: "/admin/blog/stats", icon: ChartColumn },
     { label: "Cấu hình Menu", href: "/admin/menu", icon: Menu },
     { label: "Hộp thư Liên hệ", href: "/admin/contacts", icon: Mail },
     { label: "Duyệt Đánh giá", href: "/admin/reviews", icon: Star },

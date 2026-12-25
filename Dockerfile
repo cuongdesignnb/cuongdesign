@@ -18,6 +18,9 @@ COPY . .
 RUN npx prisma generate
 # Disable telemetry during build
 ENV NEXT_TELEMETRY_DISABLED=1
+# Public id, inlined into the browser bundle at build time. Empty disables Google Analytics.
+ARG NEXT_PUBLIC_GA_MEASUREMENT_ID=""
+ENV NEXT_PUBLIC_GA_MEASUREMENT_ID=$NEXT_PUBLIC_GA_MEASUREMENT_ID
 RUN npm run build
 
 # Stage 3: Runner

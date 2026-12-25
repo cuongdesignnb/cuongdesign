@@ -119,7 +119,7 @@ export default async function ServiceDetailPage({ params }: Props) {
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight">{service.title}</h1>
               <div className="text-gray-400 text-base sm:text-lg leading-relaxed max-w-3xl" dangerouslySetInnerHTML={{ __html: service.heroContent }} />
               <div className="flex flex-wrap gap-4 pt-2">
-                <Link href="/lien-he"><Button variant="primary" className="gap-2"><MessageCircle className="w-4 h-4" />Liên hệ báo giá</Button></Link>
+                <Link href="/lien-he" data-ga-event="request_quote"><Button variant="primary" className="gap-2"><MessageCircle className="w-4 h-4" />Liên hệ báo giá</Button></Link>
                 <Link href="/du-an"><Button variant="outline" className="gap-2">Xem dự án mẫu<ArrowRight className="w-4 h-4" /></Button></Link>
               </div>
             </div>
@@ -190,7 +190,7 @@ export default async function ServiceDetailPage({ params }: Props) {
                 <h2 className="text-2xl sm:text-3xl font-bold text-white">{service.ctaText}</h2>
                 <p className="text-gray-400 max-w-md mx-auto">Liên hệ ngay để nhận tư vấn miễn phí và báo giá chi tiết cho dự án của bạn.</p>
                 <div className="flex flex-wrap justify-center gap-4">
-                  <Link href="/lien-he"><Button variant="primary" className="gap-2"><MessageCircle className="w-4 h-4" />Liên hệ ngay</Button></Link>
+                  <Link href="/lien-he" data-ga-event="request_quote"><Button variant="primary" className="gap-2"><MessageCircle className="w-4 h-4" />Liên hệ ngay</Button></Link>
                   <a href={global.contact.zalo} target="_blank" rel="noreferrer"><Button variant="outline" className="gap-2">Chat Zalo<ArrowRight className="w-4 h-4" /></Button></a>
                 </div>
               </div>

@@ -1,8 +1,19 @@
 import React from "react";
 import { prisma } from "@/lib/db";
 import AdminPostsManager from "./AdminPostsManager";
+import { parseViewRange } from "@/lib/post-views/range";
+import { getViewsByPost } from "@/lib/post-views/stats";
 
-export default async function AdminPostsPage() {
+export default async function AdminPostsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
+  const range = parseViewRange(await searchParams);
+  const [views, totalViews] = await Promise.all([
+    getViewsByPost(range),
+    getViewsByPost({ from: null, to: null }),
+  ]);
   const posts = await prisma.post.findMany({
     orderBy: { createdAt: "desc" },
     include: { category: { select: { id: true, name: true, slug: true, color: true } } },
@@ -24,6 +35,9 @@ export default async function AdminPostsPage() {
         </p>
       </div>
       <AdminPostsManager
+        range={range}
+        views={views}
+        totalViews={totalViews}
         initialPosts={JSON.parse(JSON.stringify(posts))}
         categories={JSON.parse(JSON.stringify(categories))}
         mediaLibrary={JSON.parse(JSON.stringify(mediaLibrary))}

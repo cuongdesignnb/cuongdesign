@@ -143,7 +143,7 @@ export default function HeaderClient({ brandName }: { brandName: string }) {
             <button className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
               <Moon className="w-5 h-5" />
             </button>
-            <a href="/#contact">
+            <a href="/#contact" data-ga-event="request_quote">
               <Button size="sm" variant="primary" className="flex items-center gap-2">
                 <Send className="w-4 h-4" />
                 <span>Thuê tôi / Hire Me</span>
@@ -201,7 +201,7 @@ export default function HeaderClient({ brandName }: { brandName: string }) {
             </div>
           ))}
           <div className="pt-4 px-3">
-            <a href="/#contact" onClick={() => setIsOpen(false)} className="block w-full">
+            <a href="/#contact" data-ga-event="request_quote" onClick={() => setIsOpen(false)} className="block w-full">
               <Button variant="primary" className="w-full justify-center flex items-center gap-2">
                 <Send className="w-4 h-4" />
                 <span>Thuê tôi / Hire Me</span>

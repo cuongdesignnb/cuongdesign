@@ -15,7 +15,8 @@
     "media:test": "tsx --test src/lib/media/__tests__/*.test.ts",
     "seo:audit": "tsx scripts/seo-audit.ts",
     "seo:test": "tsx --test src/lib/seo/schema/__tests__/*.test.ts src/lib/content/__tests__/*.test.ts",
-    "test": "npm run seo:test && npm run ai:test && npm run media:test"
+    "analytics:test": "tsx --test src/lib/post-views/__tests__/*.test.ts src/lib/analytics/__tests__/*.test.ts",
+    "test": "npm run analytics:test && npm run seo:test && npm run ai:test && npm run media:test"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.2",

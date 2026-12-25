@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import ChatWidget from "@/components/ui/ChatWidget";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import DraftPreviewBanner from "@/components/admin/content/DraftPreviewBanner";
 import { JsonLd, buildSitewideGraph, createSitewideMetadata } from "@/lib/seo";
 import { prisma } from "@/lib/db";
@@ -86,6 +87,7 @@ export default async function RootLayout({
         <JsonLd data={buildSitewideGraph(globalContent)} />
         {children}
         <ChatWidget />
+        <GoogleAnalytics />
       </body>
     </html>
   );
