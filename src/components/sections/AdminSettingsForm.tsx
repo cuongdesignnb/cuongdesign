@@ -4,6 +4,12 @@ import { useState } from "react";
 import { updateSettings } from "@/app/actions/settings";
 import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
+import AnalyticsSettingsCard from "@/components/admin/AnalyticsSettingsCard";
+import {
+  DEFAULT_GA4_MEASUREMENT_ID,
+  GA4_MEASUREMENT_ID_KEY,
+  normalizeAnalyticsSettings,
+} from "@/lib/analytics/config";
 import { Save, CheckCircle, ShieldAlert } from "lucide-react";
 
 interface AdminSettingsFormProps {
@@ -56,6 +62,8 @@ export default function AdminSettingsForm({
     contact_location: initialSettings.contact_location || "",
     contact_facebook: initialSettings.contact_facebook || "",
     contact_github: initialSettings.contact_github || "",
+    ga4_enabled: initialSettings.ga4_enabled ?? "true",
+    ga4_measurement_id: initialSettings.ga4_measurement_id ?? DEFAULT_GA4_MEASUREMENT_ID,
   });
 
   const [loading, setLoading] = useState(false);
@@ -70,15 +78,25 @@ export default function AdminSettingsForm({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setStatus("idle");
+    let values: Record<string, string>;
+    try {
+      values = normalizeAnalyticsSettings(settings);
+    } catch {
+      // The card shows what is wrong next to the field.
+      document.getElementById(GA4_MEASUREMENT_ID_KEY)?.focus();
+      setStatus("error");
+      return;
+    }
+    setLoading(true);
 
-    const result = await updateSettings(settings);
+    const result = await updateSettings(values);
 
     if (result.success) {
       setStatus("success");
       setSettings((current) => ({
         ...current,
+        ga4_measurement_id: values.ga4_measurement_id,
         openai_text_api_key: "",
         openai_image_api_key: "",
         smtp_pass: "",
@@ -529,6 +547,12 @@ export default function AdminSettingsForm({
           </div>
         </div>
       </GlassCard>
+
+      <AnalyticsSettingsCard
+        enabled={settings.ga4_enabled === "true"}
+        measurementId={settings.ga4_measurement_id}
+        onChange={(key, value) => setSettings((current) => ({ ...current, [key]: value }))}
+      />
 
       {/* Save Button & Feedback status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

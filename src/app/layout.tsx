@@ -7,6 +7,7 @@ import DraftPreviewBanner from "@/components/admin/content/DraftPreviewBanner";
 import { JsonLd, buildSitewideGraph, createSitewideMetadata } from "@/lib/seo";
 import { prisma } from "@/lib/db";
 import { getPublishedContent } from "@/lib/content/get-content";
+import { getMeasurementId } from "@/lib/analytics/server-config";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,6 +43,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const globalContentPromise = getPublishedContent("global");
+  const measurementIdPromise = getMeasurementId();
   let dbSettings: Array<{ key: string; value: string }> = [];
   try {
     dbSettings = await prisma.setting.findMany({
@@ -63,6 +65,7 @@ export default async function RootLayout({
   const primaryColor = safeColor(settings.theme_primary_color, "#ec4899");
   const secondaryColor = safeColor(settings.theme_secondary_color, "#8b5cf6");
   const globalContent = await globalContentPromise;
+  const measurementId = await measurementIdPromise;
 
   return (
     <html
@@ -87,7 +90,7 @@ export default async function RootLayout({
         <JsonLd data={buildSitewideGraph(globalContent)} />
         {children}
         <ChatWidget />
-        <GoogleAnalytics />
+        <GoogleAnalytics measurementId={measurementId} />
       </body>
     </html>
   );

@@ -100,6 +100,11 @@ await db.user.upsert({
   where: { email: "qa-admin@local.test" }, update: {},
   create: { email: "qa-admin@local.test", name: "QA", role: "ADMIN", password: await bcrypt.hash("local-qa-password", 8) },
 });
+await db.user.upsert({
+  where: { email: "qa-customer@local.test" }, update: {},
+  create: { email: "qa-customer@local.test", name: "QA customer", role: "CUSTOMER", password: await bcrypt.hash("local-qa-password", 8) },
+});
+await db.setting.deleteMany({ where: { key: { startsWith: "ga4_" } } });
 const url = (post) => `${SITE}/bai-viet/${post.slug}`;
 
 async function viewTests() {
@@ -348,9 +353,154 @@ async function adminTests() {
   });
 }
 
+async function signIn(page, email) {
+  await page.goto(`${SITE}/login`);
+  await page.locator("input[type=email]").fill(email);
+  await page.locator("input[type=password]").fill("local-qa-password");
+  await page.locator("form button[type=submit]").click();
+  // A customer is sent back to the sign-in page, so look at the session and not at the address.
+  for (let i = 0; i < 40; i++) {
+    const session = await page.evaluate(() => fetch("/api/auth/session").then((reply) => reply.json())).catch(() => null);
+    if (session?.user?.email === email) return;
+    await settle(page, 250);
+  }
+  throw new Error(`${email} could not sign in`);
+}
+
+async function settingsTests() {
+  const OLD = "G-EYT41LMH9Y", NEW = "G-QATEST0001";
+  const stored = async () => Object.fromEntries((await db.setting.findMany({ where: { key: { startsWith: "ga4_" } } })).map(({ key, value }) => [key, value]));
+  const pageViews = (who, tid) => who.names("page_view").filter((hit) => hit.params.tid === tid).length;
+  // The second property does not exist at Google, so its tag is the real script under the new id.
+  const tagScript = (await (await fetch(`https://www.googletagmanager.com/gtag/js?id=${OLD}`)).text()).replaceAll(OLD.slice(2), NEW.slice(2));
+  const guest = async (target) => {
+    const who = await visitor();
+    await who.context.route((next) => next.hostname === "www.googletagmanager.com" && next.search.includes(NEW), (route) => route.fulfill({ contentType: "application/javascript", body: tagScript }));
+    who.page = await who.context.newPage();
+    await who.page.goto(target);
+    return who;
+  };
+  const accept = (who) => who.page.getByRole("button", { name: "Đồng ý" }).click();
+  // What the browser does when the visitor comes back to the tab.
+  const refocus = async (who) => { await who.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await settle(who.page, 1500); };
+  const openService = async (who) => {
+    await who.page.goto(`${SITE}/dich-vu`); await settle(who.page, 7000);
+  };
+  const clickAround = async (who) => {
+    await who.page.locator('a[href^="/dich-vu/"]:has(button)').first().click();
+    await who.page.waitForURL(/\/dich-vu\/.+/); await settle(who.page, 7000);
+  };
+
+  const admin = await visitor();
+  const form = await admin.context.newPage();
+  let action;
+  form.on("request", (request) => { if (request.method() === "POST" && request.headers()["next-action"] && request.postData()?.includes("ga4_enabled")) action = request; });
+  await signIn(form, "qa-admin@local.test");
+  await form.goto(`${SITE}/admin/settings`);
+  const toggle = form.getByRole("switch", { name: "Google Analytics 4" });
+  const id = form.getByLabel("Measurement ID");
+  const save = async () => {
+    await form.getByRole("button", { name: "Lưu tất cả Cài đặt" }).click();
+    await form.getByText("Đã lưu cấu hình thành công!").waitFor();
+  };
+
+  await check("settings: GA4 starts on with the current id and a malformed id is not saved", async () => {
+    assert.equal(await toggle.getAttribute("aria-checked"), "true");
+    assert.equal(await id.inputValue(), OLD);
+    await toggle.scrollIntoViewIfNeeded();
+    await form.screenshot({ path: path.join(out, "admin-ga4.png") });
+    for (const bad of ["", "UA-123456-1", "G-123", "G-EYT41LMH9YZ"]) {
+      await id.fill(bad);
+      await form.getByRole("button", { name: "Lưu tất cả Cài đặt" }).click();
+      await form.getByText("Có lỗi phát sinh khi lưu cấu hình.").waitFor();
+      assert.equal(await id.getAttribute("aria-invalid"), "true");
+    }
+    await form.screenshot({ path: path.join(out, "admin-ga4-invalid.png") });
+    assert.deepEqual(await stored(), {});
+    assert.equal(action, undefined, "a malformed id must not reach the server");
+  });
+
+  const open = await guest(`${SITE}/dich-vu`);
+  await accept(open); await settle(open.page, 7000);
+  await check("settings: a new id applies at once and the old property gets nothing more", async () => {
+    assert.equal(pageViews(open, OLD), 1);
+    await id.fill(NEW.toLowerCase()); await save();
+    assert.deepEqual(await stored(), { ga4_enabled: "true", ga4_measurement_id: NEW });
+    const before = open.hits.length;
+    await refocus(open); await clickAround(open);
+    assert.equal(open.hits.length, before, "an open tab must stop reporting to the old property");
+    const next = await guest(`${SITE}/dich-vu`);
+    await accept(next); await settle(next.page, 7000);
+    assert.equal(pageViews(next, NEW), 1);
+    await clickAround(next);
+    assert.equal(pageViews(next, NEW), 2, "one page_view per client-side navigation");
+    await openService(open);
+    assert.equal(pageViews(open, NEW), 1, "the old tab moves over on its next full load");
+    for (const who of [next, open]) assert.equal(who.hits.slice(who === open ? before : 0).filter((hit) => hit.params.tid !== NEW).length, 0);
+    await next.context.close();
+  });
+  await check("settings: switching GA4 off stops every tab while article views keep counting", async () => {
+    await toggle.click(); await save();
+    assert.equal((await stored()).ga4_enabled, "false");
+    const before = open.hits.length;
+    await refocus(open); await clickAround(open); await openService(open);
+    assert.equal(open.hits.length, before);
+    const views = await total(postC.id);
+    const next = await guest(url(postC)); await settle(next.page, 4000);
+    assert.equal(await next.page.getByRole("button", { name: "Đồng ý" }).count(), 0, "nothing to ask consent for");
+    assert.equal(next.tag.length + next.hits.length, 0);
+    assert.equal(await total(postC.id), views + 1);
+    await next.context.close();
+  });
+  await check("settings: only an administrator can change GA4, and the server validates too", async () => {
+    const customer = await visitor();
+    const page = await customer.context.newPage();
+    await signIn(page, "qa-customer@local.test");
+    await page.goto(`${SITE}/admin/settings`);
+    assert.equal(await page.getByRole("switch").count(), 0);
+    const jar = async (context) => (await context.cookies(SITE)).map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    const { "next-action": actionId, "content-type": type } = action.headers();
+    const replay = async (cookie, target, change) => {
+      const body = action.postData().replace(/"ga4_enabled":"\w+"/, '"ga4_enabled":"true"').replace(/"ga4_measurement_id":"[^"]*"/, `"ga4_measurement_id":"${change}"`);
+      const reply = await fetch(`${app.origin}${target}`, { method: "POST", redirect: "manual", body, headers: { "next-action": actionId, "content-type": type, accept: "text/x-component", "user-agent": UA, cookie, origin: SITE, "x-forwarded-host": "cuongdesign.net", "x-forwarded-proto": "https", host: "cuongdesign.net" } });
+      return reply.text();
+    };
+    const before = await stored();
+    for (const cookie of ["", await jar(customer.context)]) {
+      for (const target of ["/admin/settings", "/"]) {
+        const reply = await replay(cookie, target, "G-HACKED0001");
+        assert.ok(!reply.includes('"success":true'), `${target}: ${reply.slice(0, 200)}`);
+        assert.deepEqual(await stored(), before);
+      }
+    }
+    const adminJar = await jar(admin.context);
+    assert.match(await replay(adminJar, "/admin/settings", "bad"), /Measurement ID/);
+    assert.deepEqual(await stored(), before);
+    // Control: the same request does work for an administrator, so the refusals above are real.
+    assert.match(await replay(adminJar, "/admin/settings", "G-CONTROL001"), /"success":true/);
+    assert.equal((await stored()).ga4_measurement_id, "G-CONTROL001");
+    await customer.context.close();
+  });
+  await check("settings: switching GA4 back on measures again", async () => {
+    await form.reload();
+    if ((await toggle.getAttribute("aria-checked")) === "false") await toggle.click();
+    await id.fill(OLD); await save();
+    assert.deepEqual(await stored(), { ga4_enabled: "true", ga4_measurement_id: OLD });
+    const next = await guest(`${SITE}/dich-vu`);
+    await accept(next); await settle(next.page, 7000);
+    assert.equal(pageViews(next, OLD), 1);
+    assert.equal(admin.hits.length + admin.tag.length, 0);
+    await next.context.close();
+  });
+  await Promise.all([open.context.close(), admin.context.close()]);
+}
+
 try {
-  await Promise.all([viewTests(), gaTests()]);
-  await adminTests();
+  if (!process.env.QA_ONLY_SETTINGS) {
+    await Promise.all([viewTests(), gaTests()]);
+    await adminTests();
+  }
+  await settingsTests();
 } finally {
   await browser.close();
   proxy.close(); proxy.closeAllConnections();

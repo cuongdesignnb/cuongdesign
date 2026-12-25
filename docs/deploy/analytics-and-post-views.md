@@ -8,10 +8,17 @@ Hai hệ thống độc lập, không cộng số với nhau:
 | Ai được đếm | Khách mở bài đã xuất bản, trang hiển thị ít nhất 1 giây | Khách đã đồng ý cookie |
 | Xem ở đâu | `/admin/blog/stats`, `/admin/blog/posts` | analytics.google.com |
 
-## ENV
+## Cấu hình GA4
 
-`NEXT_PUBLIC_GA_MEASUREMENT_ID=G-EYT41LMH9Y`, đặt trong `.env` cạnh `docker-compose.yml`. Giá trị được nhúng lúc build,
-nên đổi giá trị thì phải build lại image. Để trống là tắt GA4 (kể cả banner cookie).
+Admin → Cấu hình hệ thống → **Google Analytics 4**: công tắc bật/tắt và Measurement ID. Không dùng biến môi trường, không
+cần build lại. Lưu trong bảng `Setting` (`ga4_enabled`, `ga4_measurement_id`). Chưa lưu lần nào thì GA4 bật với
+`G-EYT41LMH9Y`. Giá trị trong database sai định dạng hoặc không đọc được thì GA4 tắt, không quay về ID khác.
+
+- Lưu xong là cache hết hạn ngay (`updateTag`), trang tải sau đó dùng cấu hình mới. Sửa thẳng trong database thì chờ tối đa
+  vài phút.
+- Tab khách đang mở hỏi lại `/api/analytics-config` mỗi 60 giây và khi khách quay lại tab, nên ngừng gửi về property cũ
+  trong khoảng 1 phút. Tab đó chỉ chuyển sang property mới ở lần tải trang kế tiếp.
+- Property mới phải bật Enhanced measurement (xem bên dưới), nếu không sẽ thiếu `page_view` khi chuyển trang.
 
 ## GA4
 
@@ -62,4 +69,4 @@ node scripts/qa/post-views-ga4.e2e.mjs
 ## Rollback
 
 Migration `202612250001_post_views` chỉ thêm 2 bảng, nên code cũ chạy bình thường với database mới. Để quay lại: chạy lại image
-cũ, **không** xoá bảng (giữ số liệu). Chỉ tắt GA4: để trống ENV rồi build lại.
+cũ, **không** xoá bảng (giữ số liệu). Chỉ tắt GA4: gạt công tắc trong admin.

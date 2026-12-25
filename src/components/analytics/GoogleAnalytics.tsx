@@ -4,23 +4,34 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import {
   classifyClick,
-  GA_MEASUREMENT_ID,
   isExcludedPath,
   trackEvent,
 } from "@/lib/analytics/ga";
-import { markInternalBrowser, readConsent, setConsent, useConsent } from "@/lib/analytics/consent";
+import {
+  activeMeasurementId,
+  markInternalBrowser,
+  readConsent,
+  setConsent,
+  setMeasurementId,
+  useConsent,
+} from "@/lib/analytics/consent";
+
+const CONFIG_REFRESH_INTERVAL = 60_000;
 
 let loaded = false;
 
-function loadGoogleTag() {
+// One property per page load. When the setting changes, an open tab stops reporting to the old
+// property and starts with the new one on its next full load, so no visit is split or sent twice.
+function loadGoogleTag(id: string) {
   if (loaded) return;
   loaded = true;
 
   // gtag.js reads this switch before every hit. A getter keeps it right during client-side
   // navigation, when the URL changes before React has rendered the next page.
-  Object.defineProperty(window, `ga-disable-${GA_MEASUREMENT_ID}`, {
+  Object.defineProperty(window, `ga-disable-${id}`, {
     configurable: true,
-    get: () => readConsent() !== "granted" || isExcludedPath(window.location.pathname),
+    get: () =>
+      activeMeasurementId() !== id || readConsent() !== "granted" || isExcludedPath(window.location.pathname),
   });
 
   const dataLayer = (window.dataLayer ??= []);
@@ -38,15 +49,24 @@ function loadGoogleTag() {
   window.gtag("js", new Date());
   // `config` sends the first page_view. Later ones come from the property's enhanced measurement
   // ("page changes based on browser history events"), so nothing here sends page_view by hand.
-  window.gtag("config", GA_MEASUREMENT_ID, {
+  window.gtag("config", id, {
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
   });
 
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
   document.head.append(script);
+}
+
+async function refreshMeasurementId() {
+  try {
+    const response = await fetch("/api/analytics-config", { cache: "no-store" });
+    if (response.ok) setMeasurementId((await response.json()).measurementId ?? null);
+  } catch {
+    // Unconfirmed: measurement pauses by itself when the last answer gets too old.
+  }
 }
 
 function clearAnalyticsCookies() {
@@ -64,19 +84,44 @@ function placementOf(element: Element) {
   return element.closest("footer") ? "footer" : "content";
 }
 
-export default function GoogleAnalytics() {
+export default function GoogleAnalytics({ measurementId }: { measurementId: string | null }) {
   const pathname = usePathname();
   const consent = useConsent();
   const excluded = isExcludedPath(pathname || "/");
+  const measuring = consent === "granted" && !excluded;
+
+  useEffect(() => setMeasurementId(measurementId), [measurementId]);
 
   useEffect(() => {
     if (/^\/admin(\/|$)/.test(pathname || "")) markInternalBrowser();
   }, [pathname]);
 
   useEffect(() => {
-    if (consent === "granted" && !excluded) loadGoogleTag();
     if (consent === "denied") clearAnalyticsCookies();
-  }, [consent, excluded]);
+  }, [consent]);
+
+  useEffect(() => {
+    if (!measuring) return;
+    let stopped = false;
+    const start = () => {
+      const id = activeMeasurementId();
+      if (id && !stopped) loadGoogleTag(id);
+    };
+    // Consent may come long after the page was opened: ask again before choosing the property.
+    if (activeMeasurementId()) start();
+    else void refreshMeasurementId().then(start);
+
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshMeasurementId();
+    };
+    const timer = window.setInterval(refresh, CONFIG_REFRESH_INTERVAL);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [measuring]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {

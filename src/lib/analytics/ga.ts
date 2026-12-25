@@ -1,7 +1,5 @@
 import { CANONICAL_SITE_HOSTNAMES } from "@/config/site";
 
-export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "";
-
 export const CONSENT_KEY = "cd_analytics_consent";
 export const INTERNAL_KEY = "cd_internal_browser";
 

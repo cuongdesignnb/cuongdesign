@@ -1,11 +1,28 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { CONSENT_KEY, GA_MEASUREMENT_ID, INTERNAL_KEY, isProductionHost } from "./ga";
+import { CONSENT_KEY, INTERNAL_KEY, isProductionHost } from "./ga";
 
 export type ConsentState = "unavailable" | "unset" | "granted" | "denied";
 
 const CHANGED = "cd-consent-change";
+
+// An open tab re-reads the setting every minute. Anything older than this is not trusted.
+const CONFIG_MAX_AGE = 90_000;
+let measurementId: string | null = null;
+let confirmedAt = 0;
+
+/** The value comes from the server: with the page, then from /api/analytics-config. */
+export function setMeasurementId(id: string | null) {
+  measurementId = id;
+  confirmedAt = Date.now();
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+/** The property to report to, or null when GA4 is off or the server has not confirmed it recently. */
+export function activeMeasurementId(): string | null {
+  return Date.now() - confirmedAt < CONFIG_MAX_AGE ? measurementId : null;
+}
 
 function read(key: string): string | null {
   try {
@@ -26,7 +43,7 @@ function write(key: string, value: string | null) {
 }
 
 export function readConsent(): ConsentState {
-  if (!GA_MEASUREMENT_ID || !isProductionHost(window.location.hostname) || read(INTERNAL_KEY)) {
+  if (!measurementId || !isProductionHost(window.location.hostname) || read(INTERNAL_KEY)) {
     return "unavailable";
   }
   const value = read(CONSENT_KEY);

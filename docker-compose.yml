@@ -16,9 +16,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        # Đặt trong file .env cạnh docker-compose.yml; đổi giá trị thì phải build lại image.
-        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
     image: cuongdesignnet-web
     container_name: cuongdesign-web
     restart: always

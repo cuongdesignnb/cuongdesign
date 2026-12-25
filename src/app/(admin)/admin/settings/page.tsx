@@ -36,7 +36,7 @@ export default async function AdminSettingsPage() {
       <div>
         <h1 className="text-3xl font-bold text-white tracking-tight">Cấu hình Hệ thống</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Quản lý màu sắc giao diện, email báo cáo SMTP, tích hợp cổng thông báo Telegram và các từ khóa AI.
+          Quản lý màu sắc giao diện, email báo cáo SMTP, tích hợp cổng thông báo Telegram, các từ khóa AI và Google Analytics 4.
         </p>
       </div>
 

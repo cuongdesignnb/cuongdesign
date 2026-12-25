@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import {
   globalContentDefaults,
@@ -13,16 +14,18 @@ import type { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { validateAiSettingValues } from "@/lib/ai/settings";
 import { isSecretSettingKey } from "@/lib/settings/secrets";
+import { normalizeAnalyticsSettings } from "@/lib/analytics/config";
+import { ANALYTICS_CONFIG_TAG } from "@/lib/analytics/server-config";
 
 export async function updateSettings(data: Record<string, string>) {
   try {
     await requireAdmin();
-    const normalized = Object.fromEntries(
+    const normalized = normalizeAnalyticsSettings(Object.fromEntries(
       Object.entries(data).filter(([key, value]) => {
         if (isSecretSettingKey(key) && !value.trim()) return false;
         return true;
       }).map(([key, value]) => [key, value.trim()]),
-    );
+    ));
     validateAiSettingValues(normalized);
     await prisma.$transaction(async (tx) => {
       await Promise.all(Object.entries(normalized).map(([key, value]) => {
@@ -60,6 +63,8 @@ export async function updateSettings(data: Record<string, string>) {
       });
     });
     revalidateContentKey("global");
+    // Expires now rather than "stale while revalidate": the next visitor must get the new property.
+    updateTag(ANALYTICS_CONFIG_TAG);
     
     return { success: true };
   } catch (error: any) {
